@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School Bus Management</title>
+<meta name="claude:search" content="A school bus manager showing each bus as a card with driver, route, status, stop list and seat capacity bar. Assign students to buses until full, add or remove stops, change status and add new buses.">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1d2433;--mut:#6b7488;--line:#e3e6ef;--acc:#4f46e5;--acc2:#eef0ff;--ok:#16a34a;--warn:#d97706;--bad:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0f121a;--card:#181c27;--ink:#e8ebf4;--mut:#98a1b8;--line:#2a3042;--acc:#8b87ff;--acc2:#23284a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:22px 16px 48px}
+header{margin-bottom:16px}.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--acc);background:var(--acc2);padding:3px 10px;border-radius:99px}
+h1{margin:8px 0 2px;font-size:26px}header p{margin:0;color:var(--mut)}h2{font-size:16px;margin:0 0 10px}h3{margin:0 0 6px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.scroll{overflow-x:auto}.muted{color:var(--mut);font-size:13px}.right{margin-left:auto}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:-1px}
+textarea{width:100%;min-height:90px}
+.btn{font:inherit;font-weight:600;cursor:pointer;border:0;border-radius:8px;padding:7px 14px;background:var(--acc);color:#fff}
+.btn:hover{filter:brightness(1.1)}.btn.sec{background:var(--acc2);color:var(--acc)}.btn.danger{background:transparent;color:var(--bad);padding:4px 8px}
+.btn.sm{padding:3px 9px;font-size:13px}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--acc2);color:var(--acc)}
+.pill.ok{background:#16a34a22;color:var(--ok)}.pill.warn{background:#d9770622;color:var(--warn)}.pill.bad{background:#dc262622;color:var(--bad)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}.stat b{display:block;font-size:24px}.stat span{font-size:12px;color:var(--mut)}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--acc2);color:var(--acc);border-radius:99px;padding:2px 10px;font-size:13px;margin:2px}
+.chip button{border:0;background:none;color:inherit;cursor:pointer;padding:0;font-size:14px}
+.empty{color:var(--mut);padding:18px;text-align:center}
+.bus h3{display:flex;justify-content:space-between;gap:8px}.bus form{margin-top:8px}.bus input{flex:1}</style></head><body>
+<main><header><span class="tag">July collection &middot; Class widget</span><h1>School Bus Management</h1><p>Buses, drivers, routes, stops and student seat allocation.</p></header><div id="app"></div></main>
+<script>
+const KEY='school-bus-management';
+
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const S={get(d){try{const v=localStorage.getItem(KEY);return v?JSON.parse(v):d}catch(e){return d}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch(e){}},clear(){try{localStorage.removeItem(KEY)}catch(e){}}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const uid=()=>Math.random().toString(36).slice(2,9);
+const daysBetween=(a,b)=>Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5);
+const addDays=(s,n)=>{const d=new Date(s+'T00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const fmt=s=>s?new Date(s+'T00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'';
+const inr=n=>'₹'+Number(n).toLocaleString('en-IN');
+function on(ev,sel,fn){document.addEventListener(ev,e=>{const t=e.target.closest(sel);if(t)fn(t,e)})}
+
+
+let st=S.get(null)||{buses:[
+ {id:uid(),no:'KA-01-4521',driver:'Ramesh Kumar',route:'North Route',cap:6,status:'On route',stops:['Gandhi Nagar','Park Street','City Mall','School'],students:['Aarav','Diya','Kabir','Ishaan']},
+ {id:uid(),no:'KA-01-7788',driver:'Suresh Babu',route:'East Route',cap:5,status:'Parked',stops:['Lake View','Temple Rd','School'],students:['Meera','Rohan','Sana','Vikram','Anu']},
+ {id:uid(),no:'KA-05-1290',driver:'Imran Khan',route:'South Route',cap:8,status:'Maintenance',stops:['Metro Stn','Green Park','School'],students:['Tara']}]};
+const save=()=>{S.set(st);render()};
+const SC={'On route':'ok','Parked':'','Maintenance':'bad','Delayed':'warn'};
+function render(){
+ const seats=st.buses.reduce((a,b)=>a+b.cap,0),used=st.buses.reduce((a,b)=>a+b.students.length,0);
+ $('#app').innerHTML=`<div class="stats"><div class="stat"><b>${st.buses.length}</b><span>Buses</span></div><div class="stat"><b>${used}</b><span>Students riding</span></div><div class="stat"><b>${seats-used}</b><span>Seats free</span></div><div class="stat"><b>${st.buses.filter(b=>b.status=='On route').length}</b><span>On route now</span></div></div>
+ <form class="card row" id="fb"><b>Add bus</b><input id="no" placeholder="Bus no." required style="width:130px"><input id="dr" placeholder="Driver" required><input id="rt" placeholder="Route" required><input id="cap" type="number" min="1" value="40" style="width:80px" title="Seats"><button class="btn">Add</button></form>
+ <div class="grid">${st.buses.map(b=>{const p=Math.round(b.students.length/b.cap*100);return `<div class="card bus" data-id="${b.id}"><h3><span>${esc(b.no)}</span><button class="btn danger" data-delbus title="Delete bus">&times;</button></h3>
+ <div class="muted">${esc(b.route)} &middot; Driver: ${esc(b.driver)}</div>
+ <div class="row" style="margin:8px 0"><select data-status>${Object.keys(SC).map(s=>`<option ${s==b.status?'selected':''}>${s}</option>`).join('')}</select><span class="pill ${SC[b.status]}">${b.status}</span></div>
+ <div class="muted">Seats ${b.students.length}/${b.cap}</div><div class="bar"><i style="width:${Math.min(p,100)}%;background:${p>=100?'var(--bad)':'var(--acc)'}"></i></div>
+ <h3 style="margin-top:10px">Stops</h3><div>${b.stops.map((s,i)=>`<span class="chip">${i+1}. ${esc(s)}<button data-rs="${i}">&times;</button></span>`).join('')}</div>
+ <form class="row" data-fs><input placeholder="Add stop" required><button class="btn sm sec">+</button></form>
+ <h3 style="margin-top:10px">Students</h3><div>${b.students.map((s,i)=>`<span class="chip">${esc(s)}<button data-ru="${i}">&times;</button></span>`).join('')||'<span class="muted">None assigned</span>'}</div>
+ <form class="row" data-fu><input placeholder="${b.students.length>=b.cap?'Bus is full':'Add student'}" ${b.students.length>=b.cap?'disabled':''} required><button class="btn sm sec" ${b.students.length>=b.cap?'disabled':''}>+</button></form></div>`}).join('')}</div>`;
+}
+const bus=t=>st.buses.find(b=>b.id==t.closest('.bus').dataset.id);
+on('submit','#fb',(f,e)=>{e.preventDefault();st.buses.push({id:uid(),no:$('#no').value.trim(),driver:$('#dr').value.trim(),route:$('#rt').value.trim(),cap:+$('#cap').value||40,status:'Parked',stops:[],students:[]});save()});
+on('submit','[data-fs]',(f,e)=>{e.preventDefault();const v=f.firstElementChild.value.trim();if(v)bus(f).stops.push(v);save()});
+on('submit','[data-fu]',(f,e)=>{e.preventDefault();const b=bus(f),v=f.firstElementChild.value.trim();if(v&&b.students.length<b.cap)b.students.push(v);save()});
+on('click','[data-rs]',x=>{bus(x).stops.splice(+x.dataset.rs,1);save()});
+on('click','[data-ru]',x=>{bus(x).students.splice(+x.dataset.ru,1);save()});
+on('click','[data-delbus]',x=>{st.buses=st.buses.filter(b=>b!=bus(x));save()});
+on('change','[data-status]',x=>{bus(x).status=x.value;save()});
+render();
+
+</script></body></html>
